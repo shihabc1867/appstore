@@ -122,7 +122,7 @@ watchAuth(async (u) => {
       "This account is blocked. Contact the owner.";
     return;
   }
-  $("avatar").src = u.photoURL || "icon-192.png";
+  $("avatar").src = u.photoURL || "app-icon-192.png";
   $("btnAdmin").classList.toggle("hide", !state.admin);
   clearCache();
   clearFavs();
