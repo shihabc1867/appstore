@@ -1,4 +1,4 @@
-const CACHE = "store-v21";
+const CACHE = "store-v22";
 const SHELL = [
   "./", "./index.html", "./style.css", "./manifest.json",
   "./firebase.js", "./util.js", "./auth.js",
@@ -8,12 +8,11 @@ const SHELL = [
   "./theme.js", "./reports.js", "./dashboard.js",
   "./restore.js", "./i18n.js", "./shots.js",
   "./push.js", "./questions.js", "./app.js",
-  "./icon-192.png", "./icon-512.png"
+  "./app-icon-192.png", "./app-icon-512.png"
 ];
 
 const STATIC_EXT = /\.(png|jpe?g|webp|svg|ico)$/i;
-const isStaticAsset = (p) =>
-  p.endsWith("/manifest.json") || STATIC_EXT.test(p);
+const isStaticAsset = (p) => STATIC_EXT.test(p);
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
@@ -42,7 +41,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  /* manifest ও আইকনের জন্য cache-first, যাতে বারবার WebAPK আপডেট চেক না হয় */
+  /* Images: cache-first (they have versioned file names). */
   if (isStaticAsset(url.pathname)) {
     e.respondWith(
       caches.match(req).then((hit) =>
@@ -58,7 +57,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  /* HTML/JS/CSS-এর জন্য network-first; অফলাইনে ক্যাশ থেকে দেখাবে */
+  /* HTML/JS/CSS/manifest: network-first, cache when offline. */
   e.respondWith(
     fetch(req, { cache: "no-cache" })
       .then((res) => {
@@ -80,8 +79,8 @@ self.addEventListener("push", (e) => {
   const title = d.title || "My App Store";
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || "",
-    icon: "./icon-192.png",
-    badge: "./icon-192.png",
+    icon: "./app-icon-192.png",
+    badge: "./app-icon-192.png",
     data: { url: d.url || "./" }
   }));
 });
