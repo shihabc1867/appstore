@@ -13,6 +13,21 @@ export const getLang = () => lang;
 const norm = (s) => s.replace(/\s+/g, " ").trim();
 
 const DICT = {
+  "My Appstall": "My Appstall",
+  "Free": "ফ্রি",
+  "Paid": "পেইড",
+  "Price": "মূল্য",
+  "Hidden apps": "লুকানো অ্যাপ",
+  "No hidden apps.": "কোনো লুকানো অ্যাপ নেই।",
+  "Tutorials": "টিউটোরিয়াল",
+  "Watch video": "ভিডিও দেখুন",
+  "Restrict": "সীমিত করুন",
+  "Unrestrict": "সীমা তুলুন",
+  "Restricted": "সীমিত",
+  "Your access is restricted.": "আপনার অ্যাক্সেস সীমিত করা হয়েছে।",
+  "Tutorial video links (one per line)": "টিউটোরিয়াল ভিডিও লিংক (প্রতি লাইনে একটি)",
+  "Price text (Paid apps, e.g. 100 BDT)": "মূল্যের লেখা (পেইড অ্যাপের জন্য, যেমন ১০০ টাকা)",
+  "Every video link must be https://": "প্রতিটি ভিডিও লিংক https:// দিয়ে শুরু হতে হবে",
   "+ Add item":
     "+ \u0986\u0987\u099f\u09c7\u09ae \u09af\u09cb\u0997 \u0995\u09b0\u09c1\u09a8",
   "+ Add new app":
@@ -233,8 +248,6 @@ const DICT = {
     "\u09ac\u09be\u09b0\u09cd\u09a4\u09be *",
   "Most downloaded":
     "\u09b8\u09ac\u099a\u09c7\u09af\u09bc\u09c7 \u09ac\u09c7\u09b6\u09bf \u09a1\u09be\u0989\u09a8\u09b2\u09cb\u09a1",
-  "My App Store":
-    "My App Store",
   "Name *":
     "\u09a8\u09be\u09ae *",
   "Name is required.":

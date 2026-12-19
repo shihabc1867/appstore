@@ -27,7 +27,7 @@ export async function showAdmin() {
       esc(e.code || e.message) + "</p>";
     return;
   }
-  const rows = list.map((a) => `
+  const mk = (a) => `
     <div class="row">
       <img class="ico" alt="" loading="lazy"
        src="${esc(iconSrc(a))}">
@@ -41,7 +41,14 @@ export async function showAdmin() {
       <button class="btn ghost" data-edit="${esc(a.id)}">
         Edit
       </button>
-    </div>`).join("");
+    </div>`;
+  const live = list.filter((a) => a.published !== false);
+  const hid = list.filter((a) => a.published === false);
+  const rows = (live.length ? live.map(mk).join("")
+    : '<p class="mut">No apps yet.</p>') +
+    '<h3 style="margin:18px 0 8px">Hidden apps (' + hid.length +
+    ")</h3>" + (hid.length ? hid.map(mk).join("")
+    : '<p class="mut">No hidden apps.</p>');
   v.innerHTML = `
     <button id="btnNew" class="btn block"
      style="margin-bottom:14px">+ Add new app</button>
@@ -145,6 +152,14 @@ export async function showForm(id) {
        ${a.appType === "apk" ? "selected" : ""}>
         Android APK (download file)</option>
     </select>
+    <label class="lbl" for="f_pt">Price</label>
+    <select id="f_pt" class="inp">
+      <option value="free"
+       ${a.priceType !== "paid" ? "selected" : ""}>Free</option>
+      <option value="paid"
+       ${a.priceType === "paid" ? "selected" : ""}>Paid</option>
+    </select>
+    ${field("Price text (Paid apps, e.g. 100 BDT)", "f_price", a.price)}
     ${field("Category", "f_category", a.category)}
     ${field("Version", "f_version", a.version)}
     ${field("Size (e.g. 12 MB)", "f_size", a.size)}
@@ -179,6 +194,13 @@ export async function showForm(id) {
      multiple class="hide">
     <p class="mut hint">
       Up to 6 pictures. They are made smaller on your phone.</p>
+    <label class="lbl" for="f_vids">
+      Tutorial video links (one per line)</label>
+    <textarea id="f_vids" class="inp" rows="3">${
+      esc((a.videos || []).join("\n"))}</textarea>
+    <p class="mut hint">
+      YouTube, Vimeo or direct video links. Users can watch
+      them inside the app.</p>
     <label class="lbl" for="f_desc">Full description</label>
     <textarea id="f_desc" class="inp" rows="8">${
       esc(a.description)}</textarea>
@@ -372,7 +394,16 @@ async function save(id) {
     err.textContent = "Every screenshot link must be https://";
     return;
   }
+  const vids = val("f_vids").split("\n")
+    .map((x) => x.trim()).filter(Boolean);
+  if (vids.some((x) => !safeUrl(x))) {
+    err.textContent = "Every video link must be https://";
+    return;
+  }
   const data = {
+    priceType: $("f_pt").value,
+    price: val("f_price"),
+    videos: vids,
     name: val("f_name"),
     tagline: val("f_tagline"),
     category: val("f_category"),

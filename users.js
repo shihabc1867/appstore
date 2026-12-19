@@ -30,6 +30,17 @@ export async function amBlocked(user) {
   }
 }
 
+/* True if the admin restricted this account (can look, cannot
+   open, download, review or ask). */
+export async function amRestricted(user) {
+  try {
+    const s = await getDoc(doc(db, "users", user.uid));
+    return s.exists() && s.data().restricted === true;
+  } catch (e) {
+    return false;
+  }
+}
+
 /* Saves who signed in. Runs once each time the app opens.
    The admin's own visits are not counted. */
 export async function trackLogin(user) {
@@ -112,10 +123,17 @@ function rows(list, text) {
         <span class="tag">${esc(u.logins || 0)} visits</span>
         ${u.blocked
           ? '<span class="tag warn">Blocked</span>' : ""}
+        ${u.restricted
+          ? '<span class="tag warn">Restricted</span>' : ""}
       </div>
-      <button class="btn ghost small"
-       data-block="${esc(u.id)}">${
-        u.blocked ? "Unblock" : "Block"}</button>
+      <div class="side">
+        <button class="btn ghost small"
+         data-restrict="${esc(u.id)}">${
+          u.restricted ? "Unrestrict" : "Restrict"}</button>
+        <button class="btn ghost small"
+         data-block="${esc(u.id)}">${
+          u.blocked ? "Unblock" : "Block"}</button>
+      </div>
     </div>`).join("");
 }
 
@@ -149,6 +167,22 @@ export async function showUsers() {
   };
   $("uq").oninput = redraw;
   $("ulist").onclick = async (e) => {
+    const r = e.target.closest("[data-restrict]");
+    if (r) {
+      const u = list.find((x) => x.id === r.dataset.restrict);
+      const next = !u.restricted;
+      if (!confirm(next
+        ? "Restrict " + u.email + "? They can look but cannot open or download."
+        : "Unrestrict " + u.email + "?")) return;
+      try {
+        await updateDoc(doc(db, "users", u.id), { restricted: next });
+        u.restricted = next;
+        redraw();
+      } catch (err) {
+        toast("Failed: " + (err.code || err.message));
+      }
+      return;
+    }
     const b = e.target.closest("[data-block]");
     if (!b) return;
     const u = list.find((x) => x.id === b.dataset.block);

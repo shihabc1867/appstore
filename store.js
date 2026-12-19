@@ -16,6 +16,7 @@ import {
   loadAnnouncement, annHtml, bindAnn
 } from "./announce.js";
 import { renderPushBox } from "./push.js";
+import { videosHtml, bindMedia } from "./media.js";
 import {
   baseline, pending, markSeen, markAll
 } from "./notify.js";
@@ -103,6 +104,14 @@ function badge(a) {
 }
 
 const isWeb = (a) => a.appType !== "apk";
+
+const isPaid = (a) => a.priceType === "paid";
+
+function priceTag(a) {
+  return isPaid(a)
+    ? '<span class="tag warn">' + esc(a.price || "Paid") + "</span>"
+    : '<span class="tag new">Free</span>';
+}
 
 const WEB_HELP = `
   <ol>
@@ -216,6 +225,7 @@ function rows(items) {
         <span class="mut">${esc(a.tagline)}</span>
         <span class="tag">${esc(a.category || "App")}</span>
         <span class="tag">${isWeb(a) ? "Web" : "APK"}</span>
+        ${priceTag(a)}
         ${ratingTag(a)}
         ${flags[a.id] ? flagTag(flags[a.id]) : badge(a)}
         ${a.published === false
@@ -241,7 +251,8 @@ function categories(list) {
 }
 
 function chips(cats) {
-  const all = [["all", "All"], ["__fav", "★ Favorites"]]
+  const all = [["all", "All"], ["__free", "Free"],
+    ["__paid", "Paid"], ["__fav", "★ Favorites"]]
     .concat(cats.map((c) => [c, c]));
   return all.map((c) => `
     <button class="chip ${cat === c[0] ? "on" : ""}"
@@ -252,8 +263,10 @@ function filtered(list) {
   const f = search.toLowerCase();
   return list.filter((a) =>
     (cat === "all" ||
-      (cat === "__fav"
-        ? favIds.includes(a.id) : a.category === cat)) &&
+      (cat === "__fav" ? favIds.includes(a.id)
+        : cat === "__free" ? !isPaid(a)
+        : cat === "__paid" ? isPaid(a)
+        : a.category === cat)) &&
     [a.name, a.tagline, a.category].join(" ")
       .toLowerCase().includes(f)
   ).sort(SORTS[sort]);
@@ -294,13 +307,14 @@ function startSlider() {
 }
 
 export async function showList() {
-  setTop("My App Store", null);
+  setTop("My Appstall", null);
   clearInterval(timer);
   const v = $("view");
   v.innerHTML = '<p class="mut">Loading apps...</p>';
   let list;
   try {
-    list = await loadApps();
+    /* Hidden apps are only shown inside the Admin part. */
+    list = (await loadApps()).filter((a) => a.published !== false);
   } catch (e) {
     v.innerHTML = `
       <p class="err">Could not load apps.
@@ -323,6 +337,7 @@ export async function showList() {
   pend.forEach((x) => { flags[x.app.id] = x.type; });
   const cats = categories(list);
   if (cat !== "all" && cat !== "__fav" &&
+      cat !== "__free" && cat !== "__paid" &&
       !cats.includes(cat)) cat = "all";
   const feat = list.filter((a) =>
     a.featured && a.published !== false);
@@ -430,7 +445,7 @@ export async function showDetails(id) {
       <div class="info">
         <h2>${esc(a.name)}</h2>
         <span class="mut">${esc(a.tagline)}</span>
-        <div>${badge(a)}${rt && rt.n
+        <div>${priceTag(a)}${badge(a)}${rt && rt.n
           ? `<span class="tag">★ ${
               (rt.sum / rt.n).toFixed(1)} (${rt.n})</span>`
           : ""}</div>
@@ -458,6 +473,7 @@ export async function showDetails(id) {
         ${esc(dateOf(a.createdAt))}</div>
     </div>
     ${shots ? `<div class="shots">${shots}</div>` : ""}
+    ${videosHtml(a.videos)}
     ${a.whatsNew ? `
       <h3>What's new</h3>
       <p class="desc">${esc(a.whatsNew)}</p>` : ""}
@@ -474,6 +490,7 @@ export async function showDetails(id) {
     <h3>About this app</h3>
     <p class="desc">${esc(a.description || "")}</p>`;
   markSeen(a);
+  bindMedia(v);
   getShots(a.id).then((imgs) => {
     if (!imgs.length || location.hash !== "#/app/" + a.id) {
       return;
@@ -492,7 +509,16 @@ export async function showDetails(id) {
     });
   });
   const link = $("dlLink");
-  if (link) link.onclick = () => countDownload(a);
+  if (link) {
+    link.onclick = (e) => {
+      if (state.restricted) {
+        e.preventDefault();
+        toast("Your access is restricted.");
+        return;
+      }
+      countDownload(a);
+    };
+  }
   $("favBtn").onclick = async () => {
     try {
       const ids = await toggleFav(a.id);
@@ -503,7 +529,13 @@ export async function showDetails(id) {
     }
   };
   $("shareBtn").onclick = () => share(a);
-  if (!state.admin) {
+  if (state.restricted) {
+    v.insertAdjacentHTML("beforeend",
+      '<p class="note off">Your access is restricted. ' +
+      "You can look at apps but cannot open, download, " +
+      "review or ask questions.</p>");
+  }
+  if (!state.admin && !state.restricted) {
     const rp = document.createElement("div");
     v.appendChild(rp);
     reportBox(a, rp);
@@ -513,7 +545,7 @@ export async function showDetails(id) {
   }
   const rbox = document.createElement("div");
   v.appendChild(rbox);
-  renderReviews(a, rbox);
+  if (!state.restricted) renderReviews(a, rbox);
   if (state.admin) {
     const box = document.createElement("div");
     v.appendChild(box);
@@ -521,8 +553,25 @@ export async function showDetails(id) {
   }
 }
 
-/* Adds 1 to the counter. Failure never blocks download. */
+/* Counts one open/download per person per app. Opening the
+   same app again never adds more. */
 async function countDownload(a) {
+  const uid = state.user && state.user.uid;
+  if (!uid) return;
+  const key = "dl_" + uid + "_" + a.id;
+  try {
+    if (localStorage.getItem(key)) return;
+  } catch (e) { /* ok */ }
+  let first = true;
+  try {
+    const ref = doc(db, "dlusers", a.id + "__" + uid);
+    const snap = await getDoc(ref);
+    if (snap.exists()) first = false;
+    else await setDoc(ref,
+      { appId: a.id, uid: uid, at: Date.now() });
+  } catch (e) { /* no rule yet: this phone only */ }
+  try { localStorage.setItem(key, "1"); } catch (e) { /* ok */ }
+  if (!first) return;
   try {
     await updateDoc(doc(db, "apps", a.id),
       { downloads: increment(1) });
